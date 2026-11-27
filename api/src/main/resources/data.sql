@@ -1,3 +1,5 @@
-INSERT INTO categories (name, description) VALUES ('Trabajo', 'Tareas laborales y proyectos de oficina');
-INSERT INTO categories (name, description) VALUES ('Personal', 'Pendientes personales y del hogar');
-INSERT INTO categories (name, description) VALUES ('Estudio', 'Actividades académicas y formación');
+INSERT INTO categories (name, description) VALUES
+    ('Trabajo', 'Proyectos laborales y entregables'),
+    ('Personal', 'Tareas del hogar y vida personal'),
+    ('Estudio', 'Cursos, lecturas y prácticas')
+ON DUPLICATE KEY UPDATE id = id;
