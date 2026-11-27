@@ -1,20 +1,21 @@
 package com.taskflow.api.service;
 
 import com.taskflow.api.model.Task;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 public class TaskService {
 
-    private final List<Task> tasks = List.of(
-            new Task(1L, "Configurar entorno Spring Boot", "Revisar dependencias iniciales de TaskFlow", false, LocalDateTime.now()),
-            new Task(2L, "Implementar métricas básicas", "Exponer GET /api/v1/stats con Spring Beans", false, LocalDateTime.now())
-    );
+    @PersistenceContext
+    private EntityManager entityManager;
 
+    @Transactional(readOnly = true)
     public List<Task> getAllTasks() {
-        return tasks;
+        return entityManager.createQuery("SELECT t FROM Task t", Task.class).getResultList();
     }
 }
