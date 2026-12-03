@@ -2,13 +2,14 @@ package com.taskflow.api.service;
 
 import com.taskflow.api.dto.CategoryRequestDTO;
 import com.taskflow.api.dto.CategoryResponseDTO;
+import com.taskflow.api.exception.DuplicateResourceException;
+import com.taskflow.api.exception.ResourceNotFoundException;
 import com.taskflow.api.model.Category;
 import com.taskflow.api.repository.CategoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class CategoryService {
@@ -25,26 +26,28 @@ public class CategoryService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<CategoryResponseDTO> getCategoryById(Long id) {
-        return categoryRepository.findById(id).map(this::toResponseDTO);
+    public CategoryResponseDTO getCategoryById(Long id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la categoría con id: " + id));
+        return toResponseDTO(category);
     }
 
     @Transactional
     public CategoryResponseDTO createCategory(CategoryRequestDTO request) {
-        if (categoryRepository.existsByNameIgnoreCase(request.name())) {
-            throw new IllegalArgumentException("Ya existe una categoría con el nombre: " + request.name());
+        String normalizedName = request.name().trim();
+        if (categoryRepository.existsByNameIgnoreCase(normalizedName)) {
+            throw new DuplicateResourceException("Ya existe una categoría con el nombre: " + normalizedName);
         }
-        Category saved = categoryRepository.save(new Category(request.name(), request.description()));
+        Category saved = categoryRepository.save(new Category(normalizedName, request.description()));
         return toResponseDTO(saved);
     }
 
     @Transactional
-    public boolean deleteCategory(Long id) {
+    public void deleteCategory(Long id) {
         if (!categoryRepository.existsById(id)) {
-            return false;
+            throw new ResourceNotFoundException("No se encontró la categoría con id: " + id);
         }
         categoryRepository.deleteById(id);
-        return true;
     }
 
     private CategoryResponseDTO toResponseDTO(Category category) {

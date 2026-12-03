@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -48,16 +49,18 @@ public class CategoryController {
             @ApiResponse(responseCode = "404", description = "Categoría no encontrada.")
     })
     public ResponseEntity<CategoryResponseDTO> getCategoryById(@PathVariable Long id) {
-        return categoryService.getCategoryById(id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        return ResponseEntity.ok(categoryService.getCategoryById(id));
     }
 
     @PostMapping
     @Operation(summary = "Crear categoría")
-    @ApiResponse(responseCode = "201", description = "Categoría creada correctamente.",
-            headers = @Header(name = HttpHeaders.LOCATION, description = "URI del recurso creado.", schema = @Schema(type = "string")))
-    public ResponseEntity<CategoryResponseDTO> createCategory(@RequestBody CategoryRequestDTO request) {
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Categoría creada correctamente.",
+                    headers = @Header(name = HttpHeaders.LOCATION, description = "URI del recurso creado.", schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "400", description = "Error de validación en los datos enviados."),
+            @ApiResponse(responseCode = "409", description = "Ya existe una categoría con ese nombre.")
+    })
+    public ResponseEntity<CategoryResponseDTO> createCategory(@Valid @RequestBody CategoryRequestDTO request) {
         CategoryResponseDTO created = categoryService.createCategory(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
@@ -73,8 +76,7 @@ public class CategoryController {
             @ApiResponse(responseCode = "404", description = "Categoría no encontrada.")
     })
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
-        return categoryService.deleteCategory(id)
-                ? ResponseEntity.noContent().build()
-                : ResponseEntity.notFound().build();
+        categoryService.deleteCategory(id);
+        return ResponseEntity.noContent().build();
     }
 }

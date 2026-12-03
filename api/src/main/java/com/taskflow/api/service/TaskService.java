@@ -2,13 +2,13 @@ package com.taskflow.api.service;
 
 import com.taskflow.api.dto.TaskRequestDTO;
 import com.taskflow.api.dto.TaskResponseDTO;
+import com.taskflow.api.exception.ResourceNotFoundException;
 import com.taskflow.api.model.Task;
 import com.taskflow.api.repository.TaskRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class TaskService {
@@ -33,40 +33,41 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<TaskResponseDTO> getTaskById(Long id) {
-        return taskRepository.findById(id).map(this::toResponseDTO);
+    public TaskResponseDTO getTaskById(Long id) {
+        Task task = taskRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la tarea con id: " + id));
+        return toResponseDTO(task);
     }
 
     @Transactional
     public TaskResponseDTO createTask(TaskRequestDTO request) {
-        Task task = new Task(request.title(), request.description(), false);
+        Task task = new Task(request.title().trim(), request.description(), false);
         return toResponseDTO(taskRepository.save(task));
     }
 
     @Transactional
-    public Optional<TaskResponseDTO> updateTask(Long id, TaskRequestDTO request) {
-        return taskRepository.findById(id).map(task -> {
-            task.setTitle(request.title());
-            task.setDescription(request.description());
-            return toResponseDTO(taskRepository.save(task));
-        });
+    public TaskResponseDTO updateTask(Long id, TaskRequestDTO request) {
+        Task task = taskRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la tarea con id: " + id));
+        task.setTitle(request.title().trim());
+        task.setDescription(request.description());
+        return toResponseDTO(taskRepository.save(task));
     }
 
     @Transactional
-    public Optional<TaskResponseDTO> markAsCompleted(Long id) {
-        return taskRepository.findById(id).map(task -> {
-            task.setCompleted(true);
-            return toResponseDTO(taskRepository.save(task));
-        });
+    public TaskResponseDTO markAsCompleted(Long id) {
+        Task task = taskRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la tarea con id: " + id));
+        task.setCompleted(true);
+        return toResponseDTO(taskRepository.save(task));
     }
 
     @Transactional
-    public boolean deleteTask(Long id) {
+    public void deleteTask(Long id) {
         if (!taskRepository.existsById(id)) {
-            return false;
+            throw new ResourceNotFoundException("No se encontró la tarea con id: " + id);
         }
         taskRepository.deleteById(id);
-        return true;
     }
 
     private TaskResponseDTO toResponseDTO(Task task) {

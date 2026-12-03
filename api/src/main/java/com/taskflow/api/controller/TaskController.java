@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -54,16 +55,17 @@ public class TaskController {
             @ApiResponse(responseCode = "404", description = "Tarea no encontrada.")
     })
     public ResponseEntity<TaskResponseDTO> getTaskById(@PathVariable Long id) {
-        return taskService.getTaskById(id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        return ResponseEntity.ok(taskService.getTaskById(id));
     }
 
     @PostMapping
     @Operation(summary = "Crear tarea")
-    @ApiResponse(responseCode = "201", description = "Tarea creada correctamente.",
-            headers = @Header(name = HttpHeaders.LOCATION, description = "URI del recurso creado.", schema = @Schema(type = "string")))
-    public ResponseEntity<TaskResponseDTO> createTask(@RequestBody TaskRequestDTO request) {
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Tarea creada correctamente.",
+                    headers = @Header(name = HttpHeaders.LOCATION, description = "URI del recurso creado.", schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "400", description = "Error de validación en los datos enviados.")
+    })
+    public ResponseEntity<TaskResponseDTO> createTask(@Valid @RequestBody TaskRequestDTO request) {
         TaskResponseDTO created = taskService.createTask(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
@@ -76,14 +78,13 @@ public class TaskController {
     @Operation(summary = "Actualizar tarea")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Tarea actualizada."),
+            @ApiResponse(responseCode = "400", description = "Error de validación en los datos enviados."),
             @ApiResponse(responseCode = "404", description = "Tarea no encontrada.")
     })
     public ResponseEntity<TaskResponseDTO> updateTask(
             @PathVariable Long id,
-            @RequestBody TaskRequestDTO request) {
-        return taskService.updateTask(id, request)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+            @Valid @RequestBody TaskRequestDTO request) {
+        return ResponseEntity.ok(taskService.updateTask(id, request));
     }
 
     @PatchMapping("/{id}/complete")
@@ -93,9 +94,7 @@ public class TaskController {
             @ApiResponse(responseCode = "404", description = "Tarea no encontrada.")
     })
     public ResponseEntity<TaskResponseDTO> markAsCompleted(@PathVariable Long id) {
-        return taskService.markAsCompleted(id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        return ResponseEntity.ok(taskService.markAsCompleted(id));
     }
 
     @DeleteMapping("/{id}")
@@ -105,8 +104,7 @@ public class TaskController {
             @ApiResponse(responseCode = "404", description = "Tarea no encontrada.")
     })
     public ResponseEntity<Void> deleteTask(@PathVariable Long id) {
-        return taskService.deleteTask(id)
-                ? ResponseEntity.noContent().build()
-                : ResponseEntity.notFound().build();
+        taskService.deleteTask(id);
+        return ResponseEntity.noContent().build();
     }
 }
