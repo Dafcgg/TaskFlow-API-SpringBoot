@@ -23,6 +23,18 @@ spring:
       mode: always
       encoding: UTF-8
 
+springdoc:
+  packages-to-scan: com.taskflow.api.controller
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+    version: openapi_3_0
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
 taskflow:
   environment: Desarrollo Local
   max-tasks: 100
