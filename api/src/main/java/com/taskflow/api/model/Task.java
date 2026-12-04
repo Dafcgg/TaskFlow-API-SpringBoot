@@ -7,11 +7,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import lombok.Data;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "tasks")
+@Data
 public class Task {
 
     @Id
@@ -25,25 +27,18 @@ public class Task {
     private String description;
 
     @Column(nullable = false)
-    private boolean completed = false;
+    private boolean completed;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "create_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     public Task() {
     }
 
-    public Task(String title, String description, boolean completed) {
+    public Task(String title, String description) {
         this.title = title;
         this.description = description;
-        this.completed = completed;
-    }
-
-    @PrePersist
-    protected void onCreate() {
-        if (this.createdAt == null) {
-            this.createdAt = LocalDateTime.now();
-        }
+        this.completed = false;
     }
 
     public Long getId() {
@@ -84,5 +79,12 @@ public class Task {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
     }
 }

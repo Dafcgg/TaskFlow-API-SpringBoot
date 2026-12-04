@@ -10,4 +10,6 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     List<Task> findByCompleted(boolean completed);
 
     List<Task> findByTitleContainingIgnoreCase(String title);
+
+    List<Task> findByCompletedAndTitleContainingIgnoreCase(boolean completed, String title);
 }

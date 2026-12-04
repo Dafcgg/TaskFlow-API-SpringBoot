@@ -12,8 +12,8 @@ public record ErrorResponseDTO(
         String message,
         String path,
         LocalDateTime timestamp,
-        Map<String, String> validationErrors
-) {
+        Map<String, String> validationErrors) {
+
     public ErrorResponseDTO(int status, String error, String message, String path) {
         this(status, error, message, path, LocalDateTime.now(), null);
     }

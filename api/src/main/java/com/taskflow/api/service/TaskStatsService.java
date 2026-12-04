@@ -1,8 +1,8 @@
 package com.taskflow.api.service;
 
+import com.taskflow.api.config.TaskFlowProperties;
 import com.taskflow.api.dto.TaskResponseDTO;
 import com.taskflow.api.dto.TaskStatsResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -13,10 +13,9 @@ public class TaskStatsService {
     private final TaskService taskService;
     private final String environment;
 
-    public TaskStatsService(TaskService taskService,
-                            @Value("${taskflow.environment:Desconocido}") String environment) {
+    public TaskStatsService(TaskService taskService, TaskFlowProperties properties) {
         this.taskService = taskService;
-        this.environment = environment;
+        this.environment = properties.environment();
     }
 
     public TaskStatsResponse calculateStats() {
@@ -24,6 +23,7 @@ public class TaskStatsService {
         int total = tasks.size();
         int completed = (int) tasks.stream().filter(TaskResponseDTO::completed).count();
         int pending = total - completed;
+
         return new TaskStatsResponse(total, completed, pending, environment);
     }
 }
