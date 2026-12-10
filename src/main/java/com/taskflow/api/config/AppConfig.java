@@ -18,6 +18,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
 
@@ -27,7 +29,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 @EnableConfigurationProperties(TaskFlowProperties.class)
 @OpenAPIDefinition(security = @SecurityRequirement(name = "bearerAuth"))
 @SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
-public class AppConfig {
+public class AppConfig implements WebMvcConfigurer {
 
     @Bean
     public OpenAPI taskFlowOpenApi() {
@@ -83,5 +85,17 @@ public class AppConfig {
             }
         }
         return copy;
+    }
+
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        for (String path : new String[] {"/api/**", "/v3/api-docs/**", "/v3/api-docs.yaml"}) {
+            registry.addMapping(path)
+                    .allowedOriginPatterns("http://localhost:[*]", "https://app.swaggerhub.com")
+                    .allowedMethods("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+                    .allowedHeaders("*")
+                    .exposedHeaders(HttpHeaders.LOCATION)
+                    .allowCredentials(true);
+        }
     }
 }

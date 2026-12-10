@@ -1,0 +1,724 @@
+openapi: 3.0.3
+info:
+  title: TaskFlow API
+  version: 1.0.0
+  description: API REST para gestionar tareas y categorías y consultar estadísticas y el estado del servicio.
+servers:
+  - url: http://localhost:8081
+    description: Servidor de desarrollo local.
+tags:
+  - name: Tareas
+    description: Creación, búsqueda, actualización, finalización y eliminación de tareas.
+  - name: Categorías
+    description: Consulta, registro, actualización y eliminación de categorías en el catálogo de TaskFlow.
+  - name: Estadísticas
+    description: Totales de tareas y datos del entorno de ejecución.
+  - name: Salud
+    description: Comprobación básica de que TaskFlow responde a solicitudes HTTP.
+paths:
+  /api/v1/tasks:
+    get:
+      operationId: listTasks
+      summary: Listar tareas
+      description: Devuelve las tareas registradas. Los filtros de estado y título se pueden combinar.
+      tags: [Tareas]
+      parameters:
+        - name: completed
+          in: query
+          description: Filtra por estado. Usa true para las completadas y false para las pendientes.
+          schema:
+            type: boolean
+          example: false
+        - name: search
+          in: query
+          description: Busca parte del título sin distinguir mayúsculas de minúsculas. Se ignora si queda vacío tras recortar los espacios exteriores.
+          schema:
+            type: string
+          example: autenticación
+        - name: searchTitle
+          in: query
+          description: Alias del filtro por título. Se usa únicamente si se omite search.
+          schema:
+            type: string
+          example: autenticación
+      responses:
+        '200':
+          description: Tareas que coinciden con los filtros aplicados. Una búsqueda sin coincidencias devuelve un arreglo vacío.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      operationId: createTask
+      summary: Crear una tarea
+      description: Registra una tarea pendiente a partir de su título y descripción. El servicio asigna el ID y la fecha de creación.
+      tags: [Tareas]
+      requestBody:
+        $ref: '#/components/requestBodies/TaskBody'
+      responses:
+        '201':
+          description: Tarea creada con estado pendiente.
+          headers:
+            Location:
+              description: URI de la tarea creada.
+              schema:
+                type: string
+                format: uri
+              example: http://localhost:8081/api/v1/tasks/42
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponseDTO'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/tasks/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      operationId: getTaskById
+      summary: Consultar una tarea por ID
+      description: Devuelve el título, la descripción, el estado y la fecha de creación de la tarea solicitada.
+      tags: [Tareas]
+      responses:
+        '200':
+          $ref: '#/components/responses/TaskFound'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/TaskNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      operationId: updateTask
+      summary: Actualizar el título y la descripción de una tarea
+      description: Requiere un cuerpo para actualizar una tarea existente. Si se omite la descripción o se envía null, se borra la anterior. El estado y la fecha de creación se conservan.
+      tags: [Tareas]
+      requestBody:
+        $ref: '#/components/requestBodies/TaskUpdateBody'
+      responses:
+        '200':
+          description: Tarea actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponseDTO'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/TaskNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: deleteTask
+      summary: Eliminar una tarea
+      description: Elimina de forma permanente la tarea identificada por el ID de la ruta.
+      tags: [Tareas]
+      responses:
+        '204':
+          description: Tarea eliminada. La respuesta no incluye cuerpo.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/TaskNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/tasks/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    patch:
+      operationId: completeTask
+      summary: Marcar una tarea como completada
+      description: Cambia el estado de la tarea a completada. Si ya estaba completada, devuelve la tarea con ese mismo estado.
+      tags: [Tareas]
+      responses:
+        '200':
+          description: Tarea con `completed` en `true`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponseDTO'
+              example:
+                id: 42
+                title: Implementar autenticación JWT
+                description: Configurar filtros de seguridad y generación de tokens
+                completed: true
+                createdAt: '2026-11-30T09:15:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/TaskNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/categories:
+    get:
+      operationId: listCategories
+      summary: Listar categorías
+      description: Devuelve el catálogo completo de categorías con su identificador, nombre y descripción.
+      tags: [Categorías]
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryListResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      operationId: createCategory
+      summary: Crear una categoría
+      description: Registra una categoría con un nombre único y una descripción opcional. La comparación de nombres ignora mayúsculas y minúsculas.
+      tags: [Categorías]
+      requestBody:
+        $ref: '#/components/requestBodies/CategoryBody'
+      responses:
+        '201':
+          $ref: '#/components/responses/CategoryCreated'
+        '400':
+          $ref: '#/components/responses/InvalidCategory'
+        '409':
+          $ref: '#/components/responses/CategoryConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/categories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CategoryId'
+    put:
+      operationId: updateCategory
+      summary: Actualizar una categoría
+      description: Reemplaza el nombre y la descripción. Un cuerpo válido es obligatorio para una categoría existente.
+      tags: [Categorías]
+      requestBody:
+        $ref: '#/components/requestBodies/CategoryUpdateBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryUpdated'
+        '400':
+          $ref: '#/components/responses/InvalidCategory'
+        '404':
+          $ref: '#/components/responses/CategoryNotFound'
+        '409':
+          $ref: '#/components/responses/CategoryConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: deleteCategory
+      summary: Eliminar una categoría
+      description: Elimina de forma permanente la categoría con el ID indicado del catálogo.
+      tags: [Categorías]
+      responses:
+        '204':
+          $ref: '#/components/responses/CategoryDeleted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/CategoryNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/category:
+    get:
+      operationId: listCategoriesAlias
+      summary: Listar categorías mediante la ruta singular
+      description: Devuelve el catálogo completo de categorías con su identificador, nombre y descripción.
+      tags: [Categorías]
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryListResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      operationId: createCategoryAlias
+      summary: Crear una categoría mediante la ruta singular
+      description: Registra una categoría con un nombre único y una descripción opcional. La comparación de nombres ignora mayúsculas y minúsculas.
+      tags: [Categorías]
+      requestBody:
+        $ref: '#/components/requestBodies/CategoryBody'
+      responses:
+        '201':
+          description: Categoría creada.
+          headers:
+            Location:
+              description: URI asignada a la categoría creada.
+              schema:
+                type: string
+                format: uri
+              example: http://localhost:8081/api/v1/category/4
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryResponseDTO'
+        '400':
+          $ref: '#/components/responses/InvalidCategory'
+        '409':
+          $ref: '#/components/responses/CategoryConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/category/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CategoryId'
+    put:
+      operationId: updateCategoryAlias
+      summary: Actualizar una categoría mediante la ruta singular
+      description: Reemplaza el nombre y la descripción. Un cuerpo válido es obligatorio para una categoría existente.
+      tags: [Categorías]
+      requestBody:
+        $ref: '#/components/requestBodies/CategoryUpdateBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryUpdated'
+        '400':
+          $ref: '#/components/responses/InvalidCategory'
+        '404':
+          $ref: '#/components/responses/CategoryNotFound'
+        '409':
+          $ref: '#/components/responses/CategoryConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: deleteCategoryAlias
+      summary: Eliminar una categoría mediante la ruta singular
+      description: Elimina de forma permanente la categoría con el ID indicado del catálogo.
+      tags: [Categorías]
+      responses:
+        '204':
+          $ref: '#/components/responses/CategoryDeleted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/CategoryNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/stats:
+    get:
+      operationId: getTaskStats
+      summary: Consultar estadísticas de tareas
+      description: Calcula el total de tareas, las completadas y las pendientes. Está disponible cuando taskflow.stats.enabled es true.
+      tags: [Estadísticas]
+      responses:
+        '200':
+          description: Totales, nombre del entorno y hora local del cálculo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskStatsResponse'
+        '404':
+          description: La ruta no está disponible porque las estadísticas están desactivadas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDTO'
+              example:
+                timestamp: '2026-12-01T15:15:30.123'
+                status: 404
+                error: Recurso No Encontrado
+                message: La ruta solicitada no está disponible.
+                path: /api/v1/stats
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: Consultar el estado del servicio
+      description: Confirma que la API responde y devuelve su nombre y la hora local del servidor. La comprobación se limita al servicio HTTP.
+      tags: [Salud]
+      responses:
+        '200':
+          description: Estado reportado por el servicio y hora local de la consulta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/health/message:
+    get:
+      operationId: getWelcomeMessage
+      summary: Obtener el mensaje de bienvenida
+      description: Devuelve el saludo de TaskFlow como texto plano para comprobar rápidamente el acceso al servicio.
+      tags: [Salud]
+      responses:
+        '200':
+          description: Mensaje de bienvenida en texto plano.
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/WelcomeMessage'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  parameters:
+    TaskId:
+      name: id
+      in: path
+      required: true
+      description: Identificador de la tarea registrada en TaskFlow.
+      schema:
+        type: integer
+        format: int64
+      example: 42
+    CategoryId:
+      name: id
+      in: path
+      required: true
+      description: Identificador de la categoría registrada en el catálogo.
+      schema:
+        type: integer
+        format: int64
+      example: 4
+  requestBodies:
+    TaskBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TaskRequestDTO'
+    TaskUpdateBody:
+      description: Obligatorio cuando la tarea existe.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TaskRequestDTO'
+    CategoryBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CategoryRequestDTO'
+    CategoryUpdateBody:
+      description: Obligatorio cuando la categoría existe.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CategoryRequestDTO'
+  responses:
+    TaskFound:
+      description: Tarea encontrada.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TaskResponseDTO'
+    TaskNotFound:
+      description: No existe una tarea con el ID indicado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponseDTO'
+    CategoryListResponse:
+      description: Categorías disponibles. Si el catálogo está vacío, devuelve una lista vacía.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CategoryList'
+    CategoryCreated:
+      description: Categoría creada.
+      headers:
+        Location:
+          description: URI asignada a la categoría creada.
+          schema:
+            type: string
+            format: uri
+          example: http://localhost:8081/api/v1/categories/4
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CategoryResponseDTO'
+    CategoryDeleted:
+      description: Categoría eliminada. La respuesta no incluye cuerpo.
+    CategoryUpdated:
+      description: Categoría actualizada.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CategoryResponseDTO'
+    CategoryNotFound:
+      description: No existe una categoría con el ID indicado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponseDTO'
+    BadRequest:
+      description: La solicitud contiene un parámetro inválido, un JSON ilegible o carece de un cuerpo obligatorio.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponseDTO'
+    InvalidCategory:
+      description: El ID o el cuerpo no son válidos, el nombre falta o algún campo excede su longitud máxima.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponseDTO'
+    CategoryConflict:
+      description: Ya existe una categoría con ese nombre, sin distinguir mayúsculas de minúsculas.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponseDTO'
+          example:
+            timestamp: '2026-12-01T15:15:30.123'
+            status: 409
+            error: Conflicto de Recurso
+            message: Ya existe una categoría con ese nombre
+            path: /api/v1/categories
+    UnsupportedMediaType:
+      description: El tipo de contenido de la solicitud no es compatible. Envía el cuerpo como `application/json`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponseDTO'
+          example:
+            timestamp: '2026-12-01T15:15:30.123'
+            status: 415
+            error: Tipo de Contenido No Compatible
+            message: Envía el cuerpo de la solicitud como application/json.
+            path: /api/v1/tasks
+    InternalServerError:
+      description: Error interno al procesar la solicitud.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponseDTO'
+          example:
+            timestamp: '2026-12-01T15:15:30.123'
+            status: 500
+            error: Error Interno del Servidor
+            message: Ocurrió un error inesperado en el sistema. Por favor contacte al administrador.
+            path: /api/v1/tasks
+  schemas:
+    TaskRequestDTO:
+      type: object
+      description: Datos para crear una tarea o reemplazar su título y descripción.
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 100
+          description: Título que identifica la tarea en el listado.
+          example: Implementar autenticación JWT
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Detalles del trabajo previsto. Puede omitirse o enviarse como null.
+          example: Configurar filtros de seguridad y generación de tokens
+      example:
+        title: Implementar autenticación JWT
+        description: Configurar filtros de seguridad y generación de tokens
+    TaskResponseDTO:
+      type: object
+      description: Tarea registrada con su identificador, estado y fecha de creación.
+      required: [id, title, description, completed, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Identificador asignado a la tarea.
+          example: 42
+        title:
+          type: string
+          maxLength: 100
+          description: Título de la tarea.
+          example: Implementar autenticación JWT
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Detalles del trabajo previsto. El valor es null si no se especificaron.
+          example: Configurar filtros de seguridad y generación de tokens
+        completed:
+          type: boolean
+          description: Indica si la tarea está completada.
+          example: false
+        createdAt:
+          allOf:
+            - $ref: '#/components/schemas/LocalDateTime'
+          description: Fecha y hora local de creación en formato ISO 8601, sin desplazamiento UTC.
+          example: '2026-11-30T09:15:00'
+      example:
+        id: 42
+        title: Implementar autenticación JWT
+        description: Configurar filtros de seguridad y generación de tokens
+        completed: false
+        createdAt: '2026-11-30T09:15:00'
+    TaskList:
+      type: array
+      items:
+        $ref: '#/components/schemas/TaskResponseDTO'
+      example:
+        - id: 42
+          title: Implementar autenticación JWT
+          description: Configurar filtros de seguridad y generación de tokens
+          completed: false
+          createdAt: '2026-11-30T09:15:00'
+    CategoryRequestDTO:
+      type: object
+      description: Datos para registrar o actualizar una categoría en el catálogo de TaskFlow.
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 50
+          description: Nombre único de la categoría, sin distinguir mayúsculas de minúsculas.
+          example: Desarrollo Backend
+        description:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: Descripción opcional del propósito de la categoría.
+          example: Servicios REST, autenticación y acceso a datos
+      example:
+        name: Desarrollo Backend
+        description: Servicios REST, autenticación y acceso a datos
+    CategoryResponseDTO:
+      type: object
+      description: Categoría registrada con el identificador asignado por TaskFlow.
+      required: [id, name, description]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Identificador asignado a la categoría.
+          example: 4
+        name:
+          type: string
+          maxLength: 50
+          description: Nombre de la categoría.
+          example: Desarrollo Backend
+        description:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: Propósito de la categoría. El valor es null si no se especificó.
+          example: Servicios REST, autenticación y acceso a datos
+      example:
+        id: 4
+        name: Desarrollo Backend
+        description: Servicios REST, autenticación y acceso a datos
+    CategoryList:
+      type: array
+      items:
+        $ref: '#/components/schemas/CategoryResponseDTO'
+      example:
+        - id: 4
+          name: Desarrollo Backend
+          description: Servicios REST, autenticación y acceso a datos
+    TaskStatsResponse:
+      type: object
+      description: Resumen de tareas calculado para el entorno actual de TaskFlow.
+      required: [totalTasks, completedTasks, pendingTasks, environment, generatedAt]
+      properties:
+        totalTasks:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Cantidad total de tareas registradas.
+          example: 12
+        completedTasks:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Cantidad de tareas marcadas como completadas.
+          example: 5
+        pendingTasks:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Cantidad de tareas pendientes de completar.
+          example: 7
+        environment:
+          type: string
+          description: Nombre configurado para el entorno de ejecución.
+          example: Desarrollo Local
+        generatedAt:
+          allOf:
+            - $ref: '#/components/schemas/LocalDateTime'
+          description: Fecha y hora local del cálculo en formato ISO 8601, sin desplazamiento UTC.
+          example: '2026-11-30T09:30:00.123'
+      example:
+        totalTasks: 12
+        completedTasks: 5
+        pendingTasks: 7
+        environment: Desarrollo Local
+        generatedAt: '2026-11-30T09:30:00.123'
+    HealthResponse:
+      type: object
+      description: Estado básico de TaskFlow.
+      required: [status, service, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [UP]
+          description: Estado reportado por el servicio.
+          example: UP
+        service:
+          type: string
+          enum: [Taskflow API]
+          description: Nombre del servicio que responde.
+          example: Taskflow API
+        timestamp:
+          allOf:
+            - $ref: '#/components/schemas/LocalDateTime'
+          description: Fecha y hora local del servidor en formato ISO 8601.
+          example: '2026-11-30T09:30:00.123'
+      example:
+        status: UP
+        service: Taskflow API
+        timestamp: '2026-11-30T09:30:00.123'
+    WelcomeMessage:
+      type: string
+      description: Saludo que devuelve TaskFlow.
+      example: Bienvenido
+    LocalDateTime:
+      type: string
+      description: Fecha y hora local ISO 8601, sin desplazamiento UTC. Puede incluir fracciones de segundo.
+      example: '2026-12-01T10:15:30.123'
+    ErrorResponseDTO:
+      type: object
+      description: Cuerpo JSON de error de TaskFlow.
+      required: [timestamp, status, error, message, path]
+      properties:
+        timestamp:
+          $ref: '#/components/schemas/LocalDateTime'
+        status:
+          type: integer
+          format: int32
+          description: Código de estado HTTP.
+          example: 400
+        error:
+          type: string
+          description: Descripción breve del error.
+          example: Recurso No Encontrado
+        message:
+          type: string
+          description: Detalle del error.
+          example: No existe una tarea con el ID indicado
+        path:
+          type: string
+          description: Ruta de la solicitud que produjo el error.
+          example: /api/v1/tasks/999
+        validationErrors:
+          type: object
+          description: Mensajes de validación por campo, cuando corresponde.
+          additionalProperties:
+            type: string
+      example:
+        timestamp: '2026-12-01T15:15:30.123'
+        status: 404
+        error: Recurso No Encontrado
+        message: No existe una tarea con el ID indicado
+        path: /api/v1/tasks/999
